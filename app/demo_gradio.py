@@ -19,6 +19,7 @@ HISTORY_PATH = REPORT_DIR / "prediction_history.csv"
 HISTORY_COLS = [
     "Ngày giờ",
     "Bình luận",
+    "Lĩnh vực",
     "Nhãn",
     "Dự đoán",
     "P(phàn nàn)",
@@ -50,7 +51,11 @@ ACTIVE_THRESHOLD = load_threshold()
 
 def _read_history_df() -> pd.DataFrame:
     if HISTORY_PATH.exists() and HISTORY_PATH.stat().st_size > 0:
-        return pd.read_csv(HISTORY_PATH)
+        df = pd.read_csv(HISTORY_PATH)
+        for col in HISTORY_COLS:
+            if col not in df.columns:
+                df[col] = "Không chọn" if col == "Lĩnh vực" else ""
+        return df[HISTORY_COLS]
     return pd.DataFrame(columns=HISTORY_COLS)
 
 
@@ -74,8 +79,11 @@ def analyze_comments(raw_text: str, domain: str = "Không chọn"):
     lines = [ln.strip() for ln in (raw_text or "").splitlines() if ln.strip()]
     if not lines:
         return [], {}, [], "Vui lòng nhập ít nhất 1 bình luận."
-    dom_arg = domain if (domain and str(domain).strip() and domain != "Không chọn") else "unknown"
+    dom_choice = domain if domain in DOMAIN_CHOICES else "Không chọn"
+    dom_arg = dom_choice if dom_choice != "Không chọn" else "unknown"
     results = predict(lines, model, vectorizer=vectorizer, domains=dom_arg)
+    for r in results:
+        r["domain_label"] = dom_choice
     table = [
         [r["text"], r["label_name"], r["p_complaint"], r["p_no_complaint"]]
         for r in results
@@ -101,6 +109,7 @@ def save_to_history(latest_results):
         {
             "Ngày giờ": now_str,
             "Bình luận": r["text"],
+            "Lĩnh vực": r.get("domain_label", "Không chọn"),
             "Nhãn": r["label"],
             "Dự đoán": r["label_name"],
             "P(phàn nàn)": r["p_complaint"],

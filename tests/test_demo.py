@@ -106,6 +106,7 @@ def test_demo_imports_and_history_cols():
     assert dg.HISTORY_COLS == [
         "Ngày giờ",
         "Bình luận",
+        "Lĩnh vực",
         "Nhãn",
         "Dự đoán",
         "P(phàn nàn)",
@@ -181,6 +182,13 @@ def test_history_save_refresh_clear_isolated(monkeypatch, tmp_path):
     assert stats_refreshed == stats_saved
     saved_df = pd.read_csv(temp_hist)
     assert list(saved_df.columns) == dg.HISTORY_COLS
+    assert saved_df["Lĩnh vực"].isin(dg.DOMAIN_CHOICES).all()
+    assert saved_df["Nhãn"].isin([0, 1]).all()
+
+    _, _, raw_app, _ = dg.analyze_comments("Ứng dụng hay bị văng", "app")
+    _, view_app, _ = dg.save_to_history(raw_app)
+    assert view_app.iloc[0]["Lĩnh vực"] == "app"
+    assert view_app.iloc[0]["Nhãn"] in (0, 1)
 
     # Clear removes temp CSV
     msg_cleared, view_cleared, stats_cleared = dg.clear_history()
